@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kids-warehouse
+      POSTGRES_USER: ${DB_USERNAME:-kids-warehouse}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-kids-warehouse}
+    ports:
+      - "5432:5432"
+    volumes:
+      - warehouse-data:/var/lib/postgresql/data
+
+volumes:
+  warehouse-data:
