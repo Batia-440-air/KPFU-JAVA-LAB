@@ -14,6 +14,8 @@ import ru.university.warehouse.exception.ResourceNotFoundException;
 import ru.university.warehouse.model.Clothes;
 
 public interface ClothesRepository extends JpaRepository<Clothes, Long>, JpaSpecificationExecutor<Clothes> {
+    boolean existsByCategory_Id(Long categoryId);
+
     @Query("""
             select new ru.university.warehouse.dto.ReportProduct(
                 c.id, c.title, category.name, supplier.name, c.price, c.size, c.quantity, c.status)

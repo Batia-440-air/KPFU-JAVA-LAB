@@ -8,4 +8,5 @@ import ru.university.warehouse.model.Role;
 
 public interface RoleRepository extends JpaRepository<Role, Long> {
     Optional<Role> findByTitle(String title);
+    boolean existsByPermissions_Id(Long permissionId);
 }

@@ -14,5 +14,10 @@ public record ClothesRequest(
         @NotNull @Min(value = 0, message = "Остаток не может быть отрицательным") Integer quantity,
         @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal price,
         Supplier supplier,
-        Long categoryId) {
+        Long categoryId,
+        @Min(0) Integer minStockQuantity) {
+    public ClothesRequest(String title, String size, Integer quantity, BigDecimal price, Supplier supplier,
+            Long categoryId) {
+        this(title, size, quantity, price, supplier, categoryId, null);
+    }
 }

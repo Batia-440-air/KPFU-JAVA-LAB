@@ -46,19 +46,19 @@ public class DataInitializer implements ApplicationRunner {
         Role admin = createRoleIfNotExists("ADMIN", Set.of(read, write, delete));
         createRoleIfNotExists("MODERATOR", Set.of());
 
-        createUsersIfNotExists(List.of(user, manager, admin));
+        if (userRepository.count() == 0) {
+            createDemoUsers(List.of(user, manager, admin));
+        }
     }
 
-    private void createUsersIfNotExists(List<Role> roles) {
+    private void createDemoUsers(List<Role> roles) {
         for (Role role : roles) {
             String login = role.getTitle().toLowerCase(Locale.ROOT);
-            if (userRepository.findByUsername(login).isEmpty()) {
-                userRepository.save(User.builder()
-                        .username(login)
-                        .password(passwordEncoder.encode(login))
-                        .roles(Set.of(role))
-                        .build());
-            }
+            userRepository.save(User.builder()
+                    .username(login)
+                    .password(passwordEncoder.encode(login))
+                    .roles(Set.of(role))
+                    .build());
         }
     }
 

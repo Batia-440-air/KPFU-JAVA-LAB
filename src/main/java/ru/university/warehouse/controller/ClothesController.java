@@ -15,22 +15,30 @@ import ru.university.warehouse.api.ClothesApi;
 import ru.university.warehouse.dto.CsvImportResult;
 import ru.university.warehouse.dto.ClothesRequest;
 import ru.university.warehouse.dto.ClothesResponse;
+import ru.university.warehouse.dto.StockForecast;
 import ru.university.warehouse.model.ClothesStatus;
 import ru.university.warehouse.report.ClothesImportService;
 import ru.university.warehouse.service.ClothesService;
+import ru.university.warehouse.service.StockAnalyticsService;
 
 @RequiredArgsConstructor
 @RestController
 public class ClothesController implements ClothesApi {
     private final ClothesService service;
     private final ClothesImportService importService;
+    private final StockAnalyticsService analytics;
 
     public Page<ClothesResponse> getAll(Long categoryId,
             ClothesStatus status,
-            String title, Pageable pageable) {
-        return service.search(categoryId,
-                status,
-                title, pageable);
+            String title, Long supplierId, Boolean lowStock, Integer stockQuantity, Pageable pageable) {
+        if (supplierId == null && lowStock == null && stockQuantity == null) {
+            return service.search(categoryId, status, title, pageable);
+        }
+        return service.search(categoryId, status, title, supplierId, lowStock, stockQuantity, pageable);
+    }
+
+    public StockForecast forecast(Long id, int days) {
+        return analytics.forecast(id, days);
     }
 
     public ClothesResponse get(Long id) {

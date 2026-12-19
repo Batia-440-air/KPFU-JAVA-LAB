@@ -1,18 +1,11 @@
 package ru.university.warehouse.jwt;
 
-import java.time.LocalDateTime;
-import java.time.temporal.TemporalUnit;
-import java.util.Map;
-
-import org.springframework.security.core.userdetails.UserDetails;
-
+import java.util.Optional;
 import ru.university.warehouse.model.Token;
-
+import ru.university.warehouse.model.TokenType;
+import ru.university.warehouse.model.User;
 
 public interface JwtTokenProvider {
-    Token generateAccessToken(Map<String, Object> extraClaims, long duration, TemporalUnit durationType, UserDetails user);
-    Token generateRefreshToken(long duration,  TemporalUnit durationType, UserDetails user);
-    boolean validateToken(String tokenValue);
-    String getUsernameFromToken(String tokenValue);
-    LocalDateTime getExpiryDateFromToken(String tokenValue);
+    Token issue(TokenType type, long lifetimeSeconds, User user);
+    Optional<JwtIdentity> read(String value, TokenType type);
 }

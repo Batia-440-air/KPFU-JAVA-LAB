@@ -43,6 +43,7 @@ import ru.university.warehouse.model.ClothesStatus;
 import ru.university.warehouse.model.Supplier;
 import ru.university.warehouse.report.ClothesImportService;
 import ru.university.warehouse.service.ClothesService;
+import ru.university.warehouse.service.StockAnalyticsService;
 import tools.jackson.databind.ObjectMapper;
 
 @WebMvcTest(controllers = ClothesController.class, excludeFilters = @ComponentScan.Filter(type = FilterType.ASSIGNABLE_TYPE, classes = JwtAuthFilter.class))
@@ -59,6 +60,9 @@ class ClothesControllerIntegrationTest {
 
         @MockitoBean
         private ClothesService service;
+
+        @MockitoBean
+        private StockAnalyticsService analytics;
 
         @MockitoBean
         private ClothesImportService importService;

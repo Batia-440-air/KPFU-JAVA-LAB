@@ -14,8 +14,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import lombok.extern.slf4j.Slf4j;
 
 @RestControllerAdvice
+@Slf4j
 public class ApiExceptionHandler {
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorDetails> handleApiException(ApiException ex, WebRequest request) {
@@ -64,6 +66,10 @@ public class ApiExceptionHandler {
         String message = ex instanceof ErrorResponse errorResponse && errorResponse.getBody().getDetail() != null
                 ? errorResponse.getBody().getDetail()
                 : ex.getMessage();
+        if (status.is5xxServerError()) {
+            log.error("Ошибка обработки {}", request.getDescription(false), ex);
+            message = "Внутренняя ошибка сервера";
+        }
         return error(status, message, request);
     }
 

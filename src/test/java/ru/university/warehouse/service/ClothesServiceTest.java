@@ -60,6 +60,9 @@ public class ClothesServiceTest {
     @InjectMocks
     private ClothesService service;
 
+    @Mock
+    private StockMovementService stock;
+
     private ClothesCategory category;
     private Supplier supplier;
     private Clothes clothes;

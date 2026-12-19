@@ -6,15 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +39,8 @@ import ru.university.warehouse.dto.LoginRequest;
 import ru.university.warehouse.dto.LoginResponse;
 import ru.university.warehouse.dto.UserLoggedDto;
 import ru.university.warehouse.jwt.JwtTokenProvider;
+import ru.university.warehouse.jwt.JwtIdentity;
+import ru.university.warehouse.jwt.TokenHash;
 import ru.university.warehouse.model.Permission;
 import ru.university.warehouse.model.Role;
 import ru.university.warehouse.model.Token;
@@ -99,9 +98,9 @@ class AuthServiceTest {
     @Test
     @DisplayName("login: должен проверить пароль, выдать два токена и поставить два cookie")
     void login_WhenCredentialsValid_ShouldIssueTokensAndCookies() {
-        when(users.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(provider.generateRefreshToken(604800L, ChronoUnit.SECONDS, admin)).thenReturn(refreshToken);
-        when(provider.generateAccessToken(anyMap(), eq(300L), eq(ChronoUnit.SECONDS), eq(admin))).thenReturn(accessToken);
+        when(users.findAccountForLogin("admin")).thenReturn(Optional.of(admin));
+        when(provider.issue(TokenType.REFRESH, 604800L, admin)).thenReturn(refreshToken);
+        when(provider.issue(TokenType.ACCESS, 300L, admin)).thenReturn(accessToken);
         when(cookies.createAccessTokenCookie("access-jwt", 300L))
                 .thenReturn(ResponseCookie.from("access_token", "access-jwt").build());
         when(cookies.createRefreshTokenCookie("refresh-jwt", 604800L))
@@ -118,34 +117,29 @@ class AuthServiceTest {
         assertTrue(setCookie.get(1).startsWith("refresh_token=refresh-jwt"));
 
         verify(authenticationManager).authenticate(new UsernamePasswordAuthenticationToken("admin", "admin"));
-        // старые токены пользователя удаляются, новые привязываются к нему и сохраняются
         verify(tokens).deleteByUser(admin);
-        verify(tokens).saveAll(List.of(accessToken, refreshToken));
-        assertEquals(admin, accessToken.getUser());
-        assertEquals(admin, refreshToken.getUser());
+        verify(tokens).save(argThat(token -> token.getType() == TokenType.REFRESH
+                && TokenHash.sha256("refresh-jwt").equals(token.getValue()) && admin.equals(token.getUser())));
     }
 
     @Test
     @DisplayName("login: при неверном пароле должен пробросить BadCredentialsException и не выдавать токены")
     void login_WhenCredentialsInvalid_ShouldThrowAndNotIssueTokens() {
+        when(users.findAccountForLogin("admin")).thenReturn(Optional.of(admin));
         when(authenticationManager.authenticate(any()))
                 .thenThrow(new BadCredentialsException("Bad credentials"));
 
         assertThrows(BadCredentialsException.class, () -> service.login(new LoginRequest("admin", "wrong")));
 
         verify(tokens, never()).deleteByUser(any());
-        verify(tokens, never()).saveAll(any());
+        verify(tokens, never()).save(any());
     }
 
     @Test
     @DisplayName("refresh: по действующему refresh-токену должен выдать новый access-токен")
     void refresh_WhenTokenValid_ShouldIssueNewAccessToken() {
-        when(provider.validateToken("refresh-jwt")).thenReturn(true);
-        when(tokens.existsByValueAndTypeAndDisabledFalse("refresh-jwt", TokenType.REFRESH)).thenReturn(true);
-        when(provider.getUsernameFromToken("refresh-jwt")).thenReturn("admin");
-        when(users.findByUsername("admin")).thenReturn(Optional.of(admin));
-        when(provider.generateAccessToken(anyMap(), anyLong(), any(), eq(admin))).thenReturn(accessToken);
-        when(tokens.save(accessToken)).thenReturn(accessToken);
+        prepareRefresh(true);
+        when(provider.issue(TokenType.ACCESS, 300L, admin)).thenReturn(accessToken);
         when(cookies.createAccessTokenCookie("access-jwt", 300L))
                 .thenReturn(ResponseCookie.from("access_token", "access-jwt").build());
 
@@ -156,13 +150,13 @@ class AuthServiceTest {
         List<String> setCookie = response.getHeaders().get(HttpHeaders.SET_COOKIE);
         assertEquals(1, setCookie.size());
         assertTrue(setCookie.get(0).startsWith("access_token=access-jwt"));
-        verify(tokens).save(accessToken);
+        verify(tokens, never()).save(any());
     }
 
     @Test
     @DisplayName("refresh: поддельный/просроченный токен должен приводить к BadCredentialsException")
     void refresh_WhenTokenInvalid_ShouldThrow() {
-        when(provider.validateToken("fake")).thenReturn(false);
+        when(provider.read("fake", TokenType.REFRESH)).thenReturn(Optional.empty());
 
         BadCredentialsException exception = assertThrows(BadCredentialsException.class,
                 () -> service.refresh("fake"));
@@ -174,16 +168,25 @@ class AuthServiceTest {
     @Test
     @DisplayName("refresh: токен, которого нет в базе (после logout), должен приводить к BadCredentialsException")
     void refresh_WhenTokenRevoked_ShouldThrow() {
-        when(provider.validateToken("refresh-jwt")).thenReturn(true);
-        when(tokens.existsByValueAndTypeAndDisabledFalse("refresh-jwt", TokenType.REFRESH)).thenReturn(false);
+        prepareRefresh(false);
 
         assertThrows(BadCredentialsException.class, () -> service.refresh("refresh-jwt"));
-        verify(users, never()).findByUsername(any());
+        verify(provider, never()).issue(any(), org.mockito.ArgumentMatchers.anyLong(), any());
+    }
+
+    private void prepareRefresh(boolean stored) {
+        admin.setSessionKey("session");
+        when(provider.read("refresh-jwt", TokenType.REFRESH))
+                .thenReturn(Optional.of(new JwtIdentity(3L, "admin", "session")));
+        when(users.findAccountForUpdate(3L)).thenReturn(Optional.of(admin));
+        when(tokens.existsByValueAndTypeAndDisabledFalse(TokenHash.sha256("refresh-jwt"), TokenType.REFRESH))
+                .thenReturn(stored);
     }
 
     @Test
     @DisplayName("logout: должен удалить токены, очистить контекст и стереть оба cookie")
     void logout_ShouldDeleteTokensAndClearCookies() {
+        when(users.findAccountForUpdate(3L)).thenReturn(Optional.of(admin));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
         when(cookies.deleteAccessTokenCookie()).thenReturn(ResponseCookie.from("access_token", "").maxAge(0).build());

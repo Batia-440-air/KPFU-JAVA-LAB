@@ -43,12 +43,16 @@ public class User implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
     private Long id;
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private String username;
     private String fullName;
     @Column(nullable = false)
     @JsonIgnore
     private String password;
+
+    @JsonIgnore
+    @Column(length = 36)
+    private String sessionKey;
 
     @Column(nullable = false)
     @Builder.Default

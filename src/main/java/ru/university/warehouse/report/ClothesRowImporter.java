@@ -1,6 +1,7 @@
 package ru.university.warehouse.report;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
@@ -11,6 +12,8 @@ import ru.university.warehouse.exception.InvalidFileException;
 import lombok.RequiredArgsConstructor;
 import ru.university.warehouse.model.Clothes;
 import ru.university.warehouse.model.ClothesCategory;
+import ru.university.warehouse.model.StockMovementType;
+import ru.university.warehouse.service.StockMovementService;
 import ru.university.warehouse.repository.ClothesCategoryRepository;
 import ru.university.warehouse.repository.ClothesRepository;
 
@@ -19,6 +22,7 @@ import ru.university.warehouse.repository.ClothesRepository;
 public class ClothesRowImporter {
     private final ClothesRepository repository;
     private final ClothesCategoryRepository categoryRepository;
+    private final StockMovementService stock;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     @CacheEvict(cacheNames = "clothesCatalog", allEntries = true)
@@ -37,6 +41,7 @@ public class ClothesRowImporter {
                 .size(size).price(price)
                 .build();
         clothes.setQuantity(quantity);
-        repository.save(clothes);
+        Clothes saved = repository.save(clothes);
+        stock.record(saved, 0, quantity, StockMovementType.ADJUSTMENT, UUID.randomUUID(), "CSV_IMPORT");
     }
 }

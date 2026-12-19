@@ -41,7 +41,7 @@ public class GoodsReceipt {
 
     private String decisionComment;
 
-    @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ReceiptItem> items = new ArrayList<>();
 
     @Column(nullable = false, precision = 24, scale = 2)
@@ -57,9 +57,36 @@ public class GoodsReceipt {
     }
 
     public void addItem(Clothes clothes, int quantity) {
-        ReceiptItem line = new ReceiptItem(this, clothes, quantity);
+        addItem(clothes, quantity, clothes.getPrice());
+    }
+
+    private void addItem(Clothes clothes, int quantity, BigDecimal unitPrice) {
+        ReceiptItem line = new ReceiptItem(this, clothes, quantity, unitPrice);
         items.add(line);
         totalAmount = totalAmount.add(line.getLineTotal());
+    }
+
+    public void revise(Supplier supplier, LocalDate receiptDate, Clothes clothes, int quantity) {
+        BigDecimal unitPrice = items.stream()
+                .filter(line -> clothes.getId().equals(line.getClothesId()))
+                .map(ReceiptItem::getUnitPrice)
+                .findFirst().orElseGet(clothes::getPrice);
+        this.supplier = supplier;
+        this.receiptDate = receiptDate;
+        if (items.size() == 1) {
+            ReceiptItem line = items.get(0);
+            line.revise(clothes, quantity, unitPrice);
+            totalAmount = line.getLineTotal();
+        } else {
+            items.clear();
+            totalAmount = BigDecimal.ZERO;
+            addItem(clothes, quantity, unitPrice);
+        }
+    }
+
+    public boolean affectsStock() {
+        // Накладные до добавления статуса тоже сразу увеличивали остаток.
+        return status == null || status == ReceiptStatus.ACCEPTED;
     }
 
     public String getUserNameCreatedBy() {

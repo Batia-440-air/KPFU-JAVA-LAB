@@ -1,117 +1,71 @@
 package ru.university.warehouse.jwt;
 
 import java.security.Key;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.TemporalUnit;
 import java.util.Base64;
 import java.util.Date;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
-import lombok.RequiredArgsConstructor;
 import ru.university.warehouse.model.Token;
 import ru.university.warehouse.model.TokenType;
+import ru.university.warehouse.model.User;
 
 @Service
-@RequiredArgsConstructor
-public class JwtTokenProviderImpl implements JwtTokenProvider{
-    @Value("${app.jwt.secret}")
-    private String jwtSecret;
-    @Override
-    public Token generateAccessToken(Map<String, Object> extraClaims, 
-    long duration, TemporalUnit durationType, UserDetails user) {
-        String username = user.getUsername();
+public class JwtTokenProviderImpl implements JwtTokenProvider {
+    private final Key key;
+    private final JwtParser parser;
 
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        LocalDateTime expiryDate = now.plus(duration, durationType);
-
-        String token = Jwts.builder()
-                .setClaims(extraClaims)
-                .setId(java.util.UUID.randomUUID().toString())
-                .setSubject(username)
-                .setIssuedAt(toDate(now))
-                .setExpiration(toDate(expiryDate))
-                .signWith(decodeSecretKey(jwtSecret), 
-                SignatureAlgorithm.HS256)
-                .compact();
-
-        return new Token(TokenType.ACCESS, 
-        token, expiryDate, false, null);
+    public JwtTokenProviderImpl(@Value("${app.jwt.secret}") String secret) {
+        key = secret.isBlank() ? Keys.secretKeyFor(SignatureAlgorithm.HS256)
+                : Keys.hmacShaKeyFor(Base64.getDecoder().decode(secret));
+        parser = Jwts.parserBuilder().setSigningKey(key).build();
     }
 
     @Override
-    public Token generateRefreshToken(long duration, 
-    TemporalUnit durationType, UserDetails user) {
-        String username = user.getUsername();
-
-        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
-        LocalDateTime expiryDate = now.plus(duration, durationType);
-
-        String token = Jwts.builder()
-                .setId(java.util.UUID.randomUUID().toString())
-                .setSubject(username)
-                .setIssuedAt(toDate(now))
-                .setExpiration(toDate(expiryDate))
-                .signWith(decodeSecretKey(jwtSecret), SignatureAlgorithm.HS256)
-                .compact();
-
-        return new Token(TokenType.REFRESH, token, expiryDate, false, null);
+    public Token issue(TokenType type, long lifetimeSeconds, User user) {
+        Instant now = Instant.now();
+        Instant expires = now.plusSeconds(lifetimeSeconds);
+        String value = Jwts.builder()
+                .setId(UUID.randomUUID().toString())
+                .setSubject(user.getUsername())
+                .claim("accountId", user.getId())
+                .claim("kind", type.name())
+                .claim("sessionKey", user.getSessionKey())
+                .setIssuedAt(Date.from(now))
+                .setExpiration(Date.from(expires))
+                .signWith(key, SignatureAlgorithm.HS256).compact();
+        return new Token(type, value, LocalDateTime.ofInstant(expires, ZoneOffset.UTC), false, user);
     }
 
     @Override
-    public boolean validateToken(String tokenValue) {
-        if (tokenValue == null || tokenValue.isBlank())
-            return false;
-        try {
-            Jwts.parserBuilder()
-                    .setSigningKey(decodeSecretKey(jwtSecret))
-                    .build()
-                    .parseClaimsJws(tokenValue);
-            return true;
-        }catch(JwtException | IllegalArgumentException e) {
-            return false;
+    public Optional<JwtIdentity> read(String value, TokenType type) {
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
         }
-    }
-    @Override
-    public String getUsernameFromToken(String tokenValue) {
-        return extractClaim(tokenValue, Claims::getSubject);
-    }
-    @Override
-    public LocalDateTime getExpiryDateFromToken(String tokenValue) {
-        return toLocalDateTime(extractClaim(tokenValue, 
-        Claims::getExpiration));
-    }
-    private Key decodeSecretKey(String secret) {
-        byte[] decodedKey = Base64.getDecoder().decode(secret);
-        return Keys.hmacShaKeyFor(decodedKey);
-    }
-    private <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
-    }
-    private Claims extractAllClaims(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(decodeSecretKey(jwtSecret))
-                .build()
-                .parseClaimsJws(token)
-                .getBody();
-    }
-    private Date toDate(LocalDateTime localDateTime) {
-        ZoneOffset zoneOffset = ZoneOffset.UTC;
-        return Date.from(localDateTime.toInstant(zoneOffset));
-    }
-    private LocalDateTime toLocalDateTime(Date date) {
-        ZoneOffset zoneOffset = ZoneOffset.UTC;
-        return date.toInstant().atOffset(zoneOffset).toLocalDateTime();
+        try {
+            Claims claims = parser.parseClaimsJws(value).getBody();
+            Long accountId = claims.get("accountId", Long.class);
+            String sessionKey = claims.get("sessionKey", String.class);
+            String username = claims.getSubject();
+            if (accountId == null || sessionKey == null || username == null
+                    || claims.getExpiration() == null || !type.name().equals(claims.get("kind"))) {
+                return Optional.empty();
+            }
+            return Optional.of(new JwtIdentity(accountId, username, sessionKey));
+        } catch (JwtException | IllegalArgumentException ignored) {
+            return Optional.empty();
+        }
     }
 }

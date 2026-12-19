@@ -50,6 +50,9 @@ class ReceiptServiceTest {
     @InjectMocks
     private ReceiptService service;
 
+    @Mock
+    private StockMovementService stock;
+
     private Supplier supplier;
     private Clothes tshirt;
     private User employee;

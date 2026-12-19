@@ -6,6 +6,20 @@ import ru.university.warehouse.model.Clothes;
 import ru.university.warehouse.model.ClothesStatus;
 
 public class ClothesSpecifications {
+    public static Specification<Clothes> stockFilter(Long supplierId, Boolean lowStock, Integer stockQuantity) {
+        return (root, query, cb) -> {
+            var filter = cb.conjunction();
+            var quantity = root.<Integer>get("quantity");
+            if (supplierId != null) filter = cb.and(filter, cb.equal(root.get("supplier").get("id"), supplierId));
+            if (lowStock != null) {
+                var threshold = cb.coalesce(root.<Integer>get("minStockQuantity"), Clothes.DEFAULT_MIN_STOCK);
+                filter = cb.and(filter, lowStock ? cb.le(quantity, threshold) : cb.gt(quantity, threshold));
+            }
+            if (stockQuantity != null) filter = cb.and(filter, cb.equal(quantity, stockQuantity));
+            return filter;
+        };
+    }
+
     public static Specification<Clothes> withFilter(
             Long categoryId,
             ClothesStatus status,

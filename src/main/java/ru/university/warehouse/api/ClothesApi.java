@@ -20,9 +20,12 @@ import org.springframework.web.multipart.MultipartFile;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 import ru.university.warehouse.dto.CsvImportResult;
 import ru.university.warehouse.dto.ClothesRequest;
 import ru.university.warehouse.dto.ClothesResponse;
+import ru.university.warehouse.dto.StockForecast;
 import ru.university.warehouse.model.ClothesStatus;
 
 @RequestMapping("/api/clothes")
@@ -32,7 +35,14 @@ public interface ClothesApi {
         public Page<ClothesResponse> getAll(@RequestParam(required = false) Long categoryId,
                         @RequestParam(required = false) ClothesStatus status,
                         @RequestParam(required = false) String title,
+                        @RequestParam(required = false) Long supplierId,
+                        @RequestParam(required = false) Boolean lowStock,
+                        @RequestParam(required = false) @Min(0) Integer stockQuantity,
                         @ParameterObject @PageableDefault(page = 0, size = 10, sort = "title") Pageable pageable);
+
+        @GetMapping("/{id}/stock-forecast")
+        public StockForecast forecast(@PathVariable Long id,
+                        @RequestParam(defaultValue = "30") @Min(1) @Max(365) int days);
 
         @GetMapping("/available")
         public List<ClothesResponse> getAllAvailable();

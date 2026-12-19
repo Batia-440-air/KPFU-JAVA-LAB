@@ -41,6 +41,7 @@ public class Clothes {
     private Integer quantity; // количество на складе, шт.
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal price; // цена за штуку
+    private Integer minStockQuantity;
     @ManyToOne
     @JoinColumn(name = "supplier_id")
     private Supplier supplier; // поставщик
@@ -53,5 +54,11 @@ public class Clothes {
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
         status = quantity > 0 ? ClothesStatus.IN_STOCK : ClothesStatus.OUT_OF_STOCK;
+    }
+
+    public static final int DEFAULT_MIN_STOCK = 5;
+
+    public int getEffectiveMinStockQuantity() {
+        return minStockQuantity == null ? DEFAULT_MIN_STOCK : minStockQuantity;
     }
 }

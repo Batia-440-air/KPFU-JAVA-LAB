@@ -15,11 +15,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 
 import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import ru.university.warehouse.jwt.JwtAuthEntryPoint;
 import ru.university.warehouse.jwt.JwtAuthFilter;
 
@@ -27,6 +29,7 @@ import ru.university.warehouse.jwt.JwtAuthFilter;
 @EnableWebSecurity
 @EnableMethodSecurity
 @RequiredArgsConstructor
+@Slf4j
 public class SecurityConfig {
         private static final String SWAGGER_UI_URL = "/swagger-ui/**";
         private static final String API_DOCS_URL = "/v3/api-docs/**";
@@ -64,7 +67,12 @@ public class SecurityConfig {
                                                         .permitAll();
                                         authorize.requestMatchers("/api/auth/refresh")
                                                         .permitAll();
-                                        String[] warehousePaths = {"/api/clothes/**", "/api/clothes_category/**", "/api/receipts/**"};
+                                        authorize.requestMatchers("/api/users/**", "/api/roles/**", "/api/permissions/**")
+                                                        .hasAuthority("ADMIN");
+                                        String[] warehousePaths = {"/api/clothes/**", "/api/clothes_category/**",
+                                                        "/api/receipts/**", "/api/suppliers/**", "/api/reports/**",
+                                                        "/api/stores/**", "/api/sales/**", "/api/stock-movements/**",
+                                                        "/api/analytics/**"};
                                         authorize.requestMatchers(HttpMethod.GET, warehousePaths).hasAuthority("CLOTHES:READ");
                                         authorize.requestMatchers(HttpMethod.DELETE, warehousePaths).hasAuthority("CLOTHES:DELETE");
                                         authorize.requestMatchers(warehousePaths).hasAuthority("CLOTHES:WRITE");
@@ -74,7 +82,11 @@ public class SecurityConfig {
                                 .sessionManagement(session -> session.sessionCreationPolicy(
                                                 SessionCreationPolicy.STATELESS));
                 http
-                                .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthEntryPoint));
+                                .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthEntryPoint)
+                                        .accessDeniedHandler((request, response, denied) -> {
+                                                log.warn("{} {} — 403", request.getMethod(), request.getRequestURI());
+                                                new AccessDeniedHandlerImpl().handle(request, response, denied);
+                                        }));
                 http
                                 // .formLogin(login -> login.loginProcessingUrl("/api/auth/login"))
                                 .addFilterBefore(jwtAuthFilter,

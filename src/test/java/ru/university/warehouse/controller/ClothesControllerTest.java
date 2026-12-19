@@ -89,7 +89,8 @@ class ClothesControllerTest {
 
         when(service.search(1L, ClothesStatus.IN_STOCK, "Футболка", pageable)).thenReturn(expectedPage);
 
-        Page<ClothesResponse> result = controller.getAll(1L, ClothesStatus.IN_STOCK, "Футболка", pageable);
+        Page<ClothesResponse> result = controller.getAll(1L, ClothesStatus.IN_STOCK, "Футболка",
+                null, null, null, pageable);
 
         assertEquals(expectedPage, result);
         verify(service).search(1L, ClothesStatus.IN_STOCK, "Футболка", pageable);

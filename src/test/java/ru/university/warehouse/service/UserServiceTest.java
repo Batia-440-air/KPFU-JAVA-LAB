@@ -35,6 +35,9 @@ import ru.university.warehouse.repository.UserRepository;
 class UserServiceTest {
 
     @Mock
+    private ru.university.warehouse.repository.TokenRepository tokenRepository;
+
+    @Mock
     private UserRepository userRepository;
 
     @Mock

@@ -15,7 +15,12 @@ public record ClothesResponse(
     ClothesStatus status,
     Long categoryId,
     String categoryName,
-    String photoUrl
+    String photoUrl,
+    int minStockQuantity
 ) {
-
+    public ClothesResponse(Long id, String title, String size, Integer quantity, BigDecimal price, Supplier supplier,
+            ClothesStatus status, Long categoryId, String categoryName, String photoUrl) {
+        this(id, title, size, quantity, price, supplier, status, categoryId, categoryName, photoUrl,
+                ru.university.warehouse.model.Clothes.DEFAULT_MIN_STOCK);
+    }
 }

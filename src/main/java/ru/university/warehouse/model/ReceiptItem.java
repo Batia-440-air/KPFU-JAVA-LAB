@@ -32,11 +32,15 @@ public class ReceiptItem {
     @Column(nullable = false, precision = 24, scale = 2)
     private BigDecimal lineTotal;
 
-    ReceiptItem(GoodsReceipt receipt, Clothes clothes, int quantity) {
+    ReceiptItem(GoodsReceipt receipt, Clothes clothes, int quantity, BigDecimal unitPrice) {
         this.receipt = receipt;
+        revise(clothes, quantity, unitPrice);
+    }
+
+    void revise(Clothes clothes, int quantity, BigDecimal unitPrice) {
         this.clothes = clothes;
         this.quantity = quantity;
-        this.unitPrice = clothes.getPrice();
+        this.unitPrice = unitPrice;
         this.lineTotal = unitPrice.multiply(BigDecimal.valueOf(quantity));
     }
 
